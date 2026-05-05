@@ -1,0 +1,1121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wiom L2 — Ticket Handler</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --blue:#1d4ed8;--blue2:#2563eb;--blue-lt:#eff6ff;
+  --green:#16a34a;--green-lt:#f0fdf4;--green-dk:#15803d;
+  --red:#dc2626;--red-lt:#fef2f2;
+  --orange:#d97706;--orange-lt:#fffbeb;
+  --gray:#6b7280;--border:#e5e7eb;--text:#111827;--muted:#6b7280;
+  --bg:#f1f5f9;
+}
+body{font-family:'Segoe UI',system-ui,sans-serif;color:var(--text);background:var(--bg);min-height:100vh;display:flex;flex-direction:column}
+
+/* ── HEADER ── */
+header{background:var(--blue);color:#fff;padding:0 24px;height:56px;display:flex;align-items:center;gap:16px;flex-shrink:0;box-shadow:0 2px 8px rgba(0,0,0,.25);position:sticky;top:0;z-index:100}
+.h-logo{font-size:18px;font-weight:800;letter-spacing:-.3px}
+.h-sub{font-size:12px;opacity:.65;border-left:1px solid rgba(255,255,255,.3);padding-left:12px}
+.h-space{flex:1}
+.h-ticket-info{display:flex;align-items:center;gap:8px}
+.h-ticket-info input{padding:5px 10px;border-radius:6px;border:none;background:rgba(255,255,255,.18);color:#fff;font-size:12px;width:140px;outline:none}
+.h-ticket-info input::placeholder{color:rgba(255,255,255,.5)}
+.h-new-btn{padding:6px 14px;border-radius:6px;border:1.5px solid rgba(255,255,255,.4);background:transparent;color:#fff;font-size:12px;font-weight:700;cursor:pointer;transition:background .15s}
+.h-new-btn:hover{background:rgba(255,255,255,.15)}
+
+/* ── SCREENS ── */
+.screen{display:none;flex:1;padding:28px 24px}
+.screen.active{display:flex;flex-direction:column;align-items:center}
+
+/* ── HOME ── */
+#homeScreen{gap:28px}
+.home-title{text-align:center}
+.home-title h1{font-size:22px;font-weight:800;color:var(--blue);margin-bottom:6px}
+.home-title p{font-size:14px;color:var(--muted)}
+.cat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px;width:100%;max-width:900px}
+.cat-card{background:#fff;border-radius:12px;border:2px solid var(--border);padding:18px;cursor:pointer;transition:all .18s;text-align:center}
+.cat-card:hover{border-color:var(--blue);box-shadow:0 4px 16px rgba(29,78,216,.15);transform:translateY(-2px)}
+.cat-card .cat-icon{font-size:28px;margin-bottom:8px}
+.cat-card .cat-name{font-size:14px;font-weight:700;color:var(--text)}
+.cat-card .cat-count{font-size:11px;color:var(--muted);margin-top:3px}
+
+/* ── SUB-TYPE ── */
+#subtypeScreen{gap:20px}
+.back-btn{align-self:flex-start;display:flex;align-items:center;gap:6px;padding:7px 14px;border-radius:8px;border:1.5px solid var(--border);background:#fff;color:var(--text);font-size:13px;font-weight:600;cursor:pointer;transition:all .15s}
+.back-btn:hover{border-color:var(--blue);color:var(--blue)}
+.screen-heading{font-size:20px;font-weight:800;margin-bottom:4px}
+.screen-sub{font-size:13px;color:var(--muted);margin-bottom:8px}
+.subtype-list{width:100%;max-width:680px;display:flex;flex-direction:column;gap:10px}
+.subtype-card{background:#fff;border-radius:10px;border:2px solid var(--border);padding:16px 20px;cursor:pointer;transition:all .15s;display:flex;align-items:center;gap:14px}
+.subtype-card:hover{border-color:var(--blue);background:var(--blue-lt)}
+.subtype-card .st-icon{width:38px;height:38px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
+.subtype-card .st-info h3{font-size:14px;font-weight:700;margin-bottom:2px}
+.subtype-card .st-info p{font-size:12px;color:var(--muted);line-height:1.4}
+.subtype-card .st-arrow{margin-left:auto;font-size:18px;color:var(--muted)}
+
+/* ── WORKFLOW ── */
+#workflowScreen{gap:0;padding:0;align-items:stretch}
+.wf-top{background:#fff;border-bottom:1px solid var(--border);padding:14px 24px;display:flex;align-items:center;gap:12px;flex-shrink:0}
+.wf-breadcrumb{font-size:12px;color:var(--muted);flex:1}
+.wf-breadcrumb strong{color:var(--text)}
+.wf-progress{display:flex;gap:4px;align-items:center}
+.wf-dot{width:8px;height:8px;border-radius:50%;background:#e5e7eb;transition:background .3s;flex-shrink:0}
+.wf-dot.done{background:var(--green)}
+.wf-dot.active{background:var(--blue);width:10px;height:10px}
+.wf-body{flex:1;overflow-y:auto;padding:28px 24px;display:flex;justify-content:center}
+.wf-card-wrap{width:100%;max-width:640px;display:flex;flex-direction:column;gap:16px}
+
+/* Step card */
+.step-card{background:#fff;border-radius:14px;border:2px solid var(--border);overflow:hidden;box-shadow:0 2px 12px rgba(0,0,0,.07)}
+.step-card-hdr{padding:18px 20px 0}
+.step-tag{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:700;margin-bottom:10px}
+.step-tag.action{background:#eff6ff;color:var(--blue)}
+.step-tag.decision{background:#fef9c3;color:#92400e}
+.step-tag.check{background:#f0fdf4;color:var(--green-dk)}
+.step-title{font-size:18px;font-weight:800;margin-bottom:6px;line-height:1.3}
+.step-desc{font-size:13.5px;color:var(--muted);line-height:1.6;margin-bottom:16px}
+.step-card-body{padding:0 20px 20px}
+
+/* Action checklist */
+.action-list{display:flex;flex-direction:column;gap:8px;margin-bottom:18px}
+.action-item{display:flex;align-items:flex-start;gap:10px;padding:11px 13px;border-radius:8px;border:1.5px solid var(--border);cursor:pointer;transition:all .15s;background:#fafafa}
+.action-item:hover{border-color:var(--blue);background:var(--blue-lt)}
+.action-item.done{border-color:var(--green);background:var(--green-lt)}
+.action-item input[type=checkbox]{margin-top:2px;accent-color:var(--green);width:15px;height:15px;flex-shrink:0;cursor:pointer}
+.action-item label{font-size:13.5px;line-height:1.5;cursor:pointer;flex:1}
+.action-item.done label{color:#166534;text-decoration:line-through;opacity:.7}
+.continue-btn{width:100%;padding:13px;border-radius:10px;border:none;background:var(--blue);color:#fff;font-size:15px;font-weight:700;cursor:pointer;transition:background .15s}
+.continue-btn:hover{background:var(--blue2)}
+.continue-btn:disabled{background:#94a3b8;cursor:not-allowed}
+
+/* Decision options */
+.decision-question{font-size:15px;font-weight:700;margin-bottom:14px;color:var(--text);line-height:1.4}
+.decision-options{display:flex;flex-direction:column;gap:10px}
+.d-opt{padding:14px 18px;border-radius:10px;border:2px solid var(--border);cursor:pointer;transition:all .18s;background:#fff;text-align:left;width:100%}
+.d-opt:hover{transform:translateY(-1px);box-shadow:0 4px 12px rgba(0,0,0,.1)}
+.d-opt.success{border-color:#bbf7d0;background:var(--green-lt)}
+.d-opt.success:hover{border-color:var(--green);box-shadow:0 4px 12px rgba(22,163,74,.15)}
+.d-opt.danger{border-color:#fecaca;background:var(--red-lt)}
+.d-opt.danger:hover{border-color:var(--red);box-shadow:0 4px 12px rgba(220,38,38,.15)}
+.d-opt.warning{border-color:#fde68a;background:var(--orange-lt)}
+.d-opt.warning:hover{border-color:var(--orange);box-shadow:0 4px 12px rgba(217,119,6,.15)}
+.d-opt.info{border-color:#bfdbfe;background:var(--blue-lt)}
+.d-opt.info:hover{border-color:var(--blue);box-shadow:0 4px 12px rgba(29,78,216,.15)}
+.d-opt-label{font-size:15px;font-weight:700;margin-bottom:3px}
+.d-opt.success .d-opt-label{color:var(--green-dk)}
+.d-opt.danger .d-opt-label{color:var(--red)}
+.d-opt.warning .d-opt-label{color:#92400e}
+.d-opt.info .d-opt-label{color:var(--blue)}
+.d-opt-hint{font-size:12px;color:var(--muted)}
+
+/* Path trail */
+.path-trail{background:#fff;border-radius:10px;border:1px solid var(--border);padding:14px 16px}
+.path-trail h4{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:var(--muted);margin-bottom:10px}
+.path-item{display:flex;align-items:flex-start;gap:8px;margin-bottom:6px;font-size:12.5px;line-height:1.5}
+.path-item:last-child{margin-bottom:0}
+.path-dot{width:7px;height:7px;border-radius:50%;background:var(--blue);flex-shrink:0;margin-top:5px}
+
+/* ── TERMINAL ── */
+#terminalScreen{gap:20px}
+.term-card{background:#fff;border-radius:14px;border:2px solid var(--border);padding:28px;width:100%;max-width:640px;box-shadow:0 4px 20px rgba(0,0,0,.08)}
+.term-icon{font-size:48px;text-align:center;margin-bottom:12px}
+.term-title{font-size:22px;font-weight:800;text-align:center;margin-bottom:4px}
+.term-subtitle{font-size:13px;color:var(--muted);text-align:center;margin-bottom:24px}
+.term-title.resolved{color:var(--green-dk)}
+.term-title.escalated{color:var(--orange)}
+.term-title.migrated{color:var(--blue)}
+.term-title.released{color:var(--red)}
+.term-title.refund{color:var(--orange)}
+.term-section{margin-bottom:18px}
+.term-section h3{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:var(--muted);margin-bottom:8px}
+.term-notes{background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:14px;font-size:13px;line-height:1.65;white-space:pre-wrap;font-family:inherit;color:var(--text);width:100%;min-height:100px;resize:vertical}
+.term-actions{display:flex;gap:10px;margin-top:20px}
+.term-btn{flex:1;padding:11px;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer;transition:all .15s;border:2px solid transparent}
+.term-btn.copy{background:var(--blue);color:#fff;border-color:var(--blue)}
+.term-btn.copy:hover{background:var(--blue2)}
+.term-btn.copy.copied{background:var(--green);border-color:var(--green)}
+.term-btn.new-ticket{background:#fff;color:var(--text);border-color:var(--border)}
+.term-btn.new-ticket:hover{border-color:var(--blue);color:var(--blue)}
+.summary-list{list-style:none;display:flex;flex-direction:column;gap:6px}
+.summary-list li{font-size:13px;line-height:1.5;display:flex;gap:8px;align-items:flex-start}
+.summary-list li::before{content:'→';color:var(--blue);font-weight:700;flex-shrink:0}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="h-logo">Wiom L2</div>
+  <div class="h-sub">Ticket Handler</div>
+  <div class="h-space"></div>
+  <div class="h-ticket-info">
+    <input type="text" id="ticketId" placeholder="Ticket ID (optional)">
+    <button class="h-new-btn" onclick="goHome()">+ New Ticket</button>
+  </div>
+</header>
+
+<!-- HOME -->
+<div class="screen active" id="homeScreen">
+  <div class="home-title">
+    <h1>Select Issue Category</h1>
+    <p>Choose the type of escalation you received from L1 team</p>
+  </div>
+  <div class="cat-grid" id="catGrid"></div>
+</div>
+
+<!-- SUBTYPE -->
+<div class="screen" id="subtypeScreen">
+  <button class="back-btn" onclick="goHome()">← Back</button>
+  <div style="width:100%;max-width:680px">
+    <div class="screen-heading" id="stHeading"></div>
+    <div class="screen-sub">Select the specific issue sub-type</div>
+  </div>
+  <div class="subtype-list" id="subtypeList"></div>
+</div>
+
+<!-- WORKFLOW -->
+<div class="screen" id="workflowScreen" style="padding:0">
+  <div class="wf-top">
+    <button class="back-btn" onclick="goSubtype()" style="margin:0">← Back</button>
+    <div class="wf-breadcrumb" id="wfBreadcrumb"></div>
+    <div class="wf-progress" id="wfProgress"></div>
+  </div>
+  <div class="wf-body">
+    <div class="wf-card-wrap" id="wfCardWrap"></div>
+  </div>
+</div>
+
+<!-- TERMINAL -->
+<div class="screen" id="terminalScreen">
+  <div class="term-card" id="termCard"></div>
+</div>
+
+<script>
+/* ═══════════════════════════════════════════════
+   WORKFLOW DATA
+   Each workflow = array of nodes.
+   Node types: "action" | "decision" | "terminal"
+═══════════════════════════════════════════════ */
+const WORKFLOWS = {
+
+/* ─── INTERNET ISSUES ─── */
+
+/* LEFT BRANCH — Internet Supply Down & Recharge Done but Internet Not Working
+   Flow: Check PING → if UP check reopens → if DOWN contact partner → 24hr → 48hr → Migration/Release */
+
+"Internet Issues|Internet Supply Down": [
+  {id:"s1",type:"action",title:"Check PING on WIOM HUB",desc:"Before calling anyone, check the system right now.",
+   actions:["Open Wiom Hub and check the customer's current PING status","Note whether PING is UP (green) or DOWN (red)","Also check data usage and last active timestamp"],next:"s2"},
+  {id:"s2",type:"decision",title:"What is the current PING status?",desc:"Based on what you see in Wiom Hub right now:",
+   options:[
+     {label:"✅ PING is UP",hint:"Internet appears to be working now",next:"s3_reopen",v:"success"},
+     {label:"❌ PING is DOWN",hint:"Internet supply is still not working",next:"s4_contact_partner",v:"danger"}]},
+
+  /* ── PING UP branch ── */
+  {id:"s3_reopen",type:"decision",title:"Has this ticket been reopened before?",desc:"Check the ticket reopen count in Kapture.",
+   options:[
+     {label:"0 Reopens — First time",hint:"Ping is UP, no prior reopens — safe to close",next:"t_resolved",v:"success"},
+     {label:"1 or more Reopens",hint:"Customer has complained before — must call and confirm",next:"s3b_call_cx",v:"warning"}]},
+  {id:"s3b_call_cx",type:"action",title:"Call Customer to Confirm",desc:"Ping is UP but ticket was reopened before. Verify with customer.",
+   actions:["Call the customer","Ask: 'Is your internet working fine right now?'","Note customer's response in Kapture"],next:"s3c_cx_response"},
+  {id:"s3c_cx_response",type:"decision",title:"What is the customer's response?",desc:"",
+   options:[
+     {label:"✅ Customer confirms working",hint:"Internet is fine now",next:"t_resolved",v:"success"},
+     {label:"📵 DNP — Did Not Pick Up",hint:"Customer did not answer the call",next:"s_dnp",v:"warning"},
+     {label:"❌ Still not resolved",hint:"Customer says internet is still not working",next:"s4_contact_partner",v:"danger"}]},
+  {id:"s_dnp",type:"action",title:"Follow DNP Process",desc:"Customer did not pick up. Follow the standard DNP SOP.",
+   actions:["Attempt call 3 times at different intervals","Send SMS: 'We tried reaching you regarding your internet issue. Please call back on [number].'","After 3 failed attempts with no callback — close ticket with remark: DNP after 3 attempts","Update Kapture: DNP process followed"],next:"t_dnp"},
+
+  /* ── PING DOWN branch ── */
+  {id:"s4_contact_partner",type:"action",title:"Contact Partner",desc:"PING is down. Reach out to the partner immediately.",
+   actions:["Call the partner","Share customer account ID, area, and issue details","Ask partner to check and restore internet supply","Note time of contact and partner's response in Kapture"],next:"s5_px_response"},
+  {id:"s5_px_response",type:"decision",title:"What is the partner's response?",desc:"After speaking with the partner:",
+   options:[
+     {label:"✅ Partner acknowledges & shares timeline",hint:"Partner confirms issue and gives ETA to fix",next:"s6_wait_24",v:"success"},
+     {label:"📵 Partner DNP / Not Responding",hint:"Partner not picking up or denying the issue",next:"s_raise_migration",v:"danger"}]},
+  {id:"s6_wait_24",type:"action",title:"Wait 24 Hours — 1st Reminder",desc:"Partner has acknowledged. Give them 24 hours to resolve.",
+   actions:["Log partner's ETA in Kapture","Set a 24-hour follow-up reminder","After 24 hours: Call partner for status update","Call customer to check if internet is working"],next:"s7_after_24"},
+  {id:"s7_after_24",type:"decision",title:"Is the issue resolved after 24 hours?",desc:"Check PING + call customer:",
+   options:[
+     {label:"✅ Resolved — Internet Working",hint:"PING is UP, customer confirmed",next:"t_resolved",v:"success"},
+     {label:"❌ Still not resolved",hint:"Issue persists after 24 hours",next:"s8_reminder2",v:"danger"}]},
+  {id:"s8_reminder2",type:"action",title:"2nd Reminder to Partner",desc:"Issue not resolved in 24 hrs. Give one final 24-hour reminder.",
+   actions:["Call the partner again — this is the 2nd reminder","Firmly inform: issue must be resolved within next 24 hours","Log 2nd reminder in Kapture with timestamp","After 24 hours: recheck PING and call customer"],next:"s9_after_48"},
+  {id:"s9_after_48",type:"decision",title:"Is the issue resolved after 2nd reminder?",desc:"Check PING + call customer after another 24 hours:",
+   options:[
+     {label:"✅ Resolved — Internet Working",hint:"PING is UP, customer confirmed",next:"t_resolved",v:"success"},
+     {label:"❌ Still not resolved after 48 hrs",hint:"Partner has failed to fix in 48 hours total",next:"s_raise_migration",v:"danger"}]},
+
+  /* ── Migration / Release branch ── */
+  {id:"s_raise_migration",type:"action",title:"Raise Migration Request",desc:"Partner failed or is unresponsive. Check if migration is possible.",
+   actions:["Check if an alternate partner is available in the customer's area","Open migration request in the system if a partner is available","Log in Kapture: 'Migration request raised — partner could not resolve in 48 hrs'"],next:"s_migration_result"},
+  {id:"s_migration_result",type:"decision",title:"Is migration to another partner possible?",desc:"",
+   options:[
+     {label:"✅ Yes — Alternate partner available",hint:"Migration can be done",next:"s_migration_4days",v:"success"},
+     {label:"❌ No — No partner available in area",hint:"Cannot migrate, must release",next:"s_release",v:"danger"}]},
+  {id:"s_migration_4days",type:"action",title:"Inform Customer — Migration in 4 Working Days",desc:"Let the customer know about the migration timeline.",
+   actions:["Call the customer","Explain: 'We are migrating you to a better partner. This will take up to 4 working days.'","Ask customer if they agree to wait for migration","Note customer's response in Kapture"],next:"s_cx_migration_agree"},
+  {id:"s_cx_migration_agree",type:"decision",title:"Does the customer agree to wait for migration?",desc:"",
+   options:[
+     {label:"✅ Customer agrees to wait",hint:"Proceed with migration",next:"t_migrated",v:"success"},
+     {label:"❌ Customer does not want to wait",hint:"Customer wants immediate exit",next:"s_release",v:"danger"}]},
+  {id:"s_release",type:"action",title:"Release Customer + Process Refund",desc:"No migration or customer declined. Close the account.",
+   actions:["Calculate refund for all non-working days","Process refund/coupon in the system","Call customer: 'We are unable to provide service in your area. We will process your refund.'","Initiate account closure","Update Kapture: Released"],next:"t_released"},
+
+  {id:"t_resolved",type:"terminal",outcome:"resolved",title:"Ticket Resolved ✅",icon:"✅"},
+  {id:"t_migrated",type:"terminal",outcome:"migrated",title:"Migration Initiated 🔄",icon:"🔄"},
+  {id:"t_released",type:"terminal",outcome:"released",title:"Customer Released ↩️",icon:"↩️"},
+  {id:"t_dnp",type:"terminal",outcome:"dnp",title:"DNP — Ticket Closed 📵",icon:"📵"},
+],
+
+"Internet Issues|Recharge Done but Internet Not Working": [
+  {id:"s1",type:"action",title:"Check PING on WIOM HUB",desc:"Before calling anyone, check the system right now.",
+   actions:["Open Wiom Hub and check the customer's current PING status","Confirm the recharge is successfully created in Wiom Hub","Check that ping timestamp is after the recharge activation time","Note whether PING is UP (green) or DOWN (red)"],next:"s2"},
+  {id:"s2",type:"decision",title:"What is the current PING status?",desc:"Based on what you see in Wiom Hub right now:",
+   options:[
+     {label:"✅ PING is UP",hint:"Recharge activated and internet appears to be working",next:"s3_reopen",v:"success"},
+     {label:"❌ PING is DOWN",hint:"Recharge done but internet still not working",next:"s4_contact_partner",v:"danger"}]},
+
+  /* ── PING UP branch ── */
+  {id:"s3_reopen",type:"decision",title:"Has this ticket been reopened before?",desc:"Check the ticket reopen count in Kapture.",
+   options:[
+     {label:"0 Reopens — First time",hint:"Ping is UP, recharge activated — safe to close",next:"t_resolved",v:"success"},
+     {label:"1 or more Reopens",hint:"Customer has complained before — must call and confirm",next:"s3b_call_cx",v:"warning"}]},
+  {id:"s3b_call_cx",type:"action",title:"Call Customer to Confirm",desc:"Ping is UP but ticket was reopened before. Verify with customer.",
+   actions:["Call the customer","Ask: 'Is your internet working fine right now after the recharge?'","Note customer's response in Kapture"],next:"s3c_cx_response"},
+  {id:"s3c_cx_response",type:"decision",title:"What is the customer's response?",desc:"",
+   options:[
+     {label:"✅ Customer confirms working",hint:"Internet is fine now",next:"t_resolved",v:"success"},
+     {label:"📵 DNP — Did Not Pick Up",hint:"Customer did not answer the call",next:"s_dnp",v:"warning"},
+     {label:"❌ Still not resolved",hint:"Customer says internet is still not working",next:"s4_contact_partner",v:"danger"}]},
+  {id:"s_dnp",type:"action",title:"Follow DNP Process",desc:"Customer did not pick up. Follow the standard DNP SOP.",
+   actions:["Attempt call 3 times at different intervals","Send SMS: 'We tried reaching you regarding your internet issue. Please call back on [number].'","After 3 failed attempts with no callback — close ticket with remark: DNP after 3 attempts","Update Kapture: DNP process followed"],next:"t_dnp"},
+
+  /* ── PING DOWN branch ── */
+  {id:"s4_contact_partner",type:"action",title:"Contact Partner",desc:"Recharge done but PING is down. Reach out to the partner immediately.",
+   actions:["Call the partner","Share customer account ID, recharge timestamp, area, and issue details","Explain: 'Recharge completed at [time] but internet not restored'","Ask partner to check and restore internet connection","Note time of contact and partner's response in Kapture"],next:"s5_px_response"},
+  {id:"s5_px_response",type:"decision",title:"What is the partner's response?",desc:"After speaking with the partner:",
+   options:[
+     {label:"✅ Partner acknowledges & shares timeline",hint:"Partner confirms issue and gives ETA to fix",next:"s6_wait_24",v:"success"},
+     {label:"📵 Partner DNP / Not Responding",hint:"Partner not picking up or denying the issue",next:"s_raise_migration",v:"danger"}]},
+  {id:"s6_wait_24",type:"action",title:"Wait 24 Hours — 1st Reminder",desc:"Partner has acknowledged. Give them 24 hours to resolve.",
+   actions:["Log partner's ETA in Kapture","Set a 24-hour follow-up reminder","After 24 hours: Call partner for status update","Call customer to check if internet is working after recharge"],next:"s7_after_24"},
+  {id:"s7_after_24",type:"decision",title:"Is the issue resolved after 24 hours?",desc:"Check PING + call customer:",
+   options:[
+     {label:"✅ Resolved — Internet Working",hint:"PING is UP, customer confirmed",next:"t_resolved",v:"success"},
+     {label:"❌ Still not resolved",hint:"Issue persists after 24 hours",next:"s8_reminder2",v:"danger"}]},
+  {id:"s8_reminder2",type:"action",title:"2nd Reminder to Partner",desc:"Issue not resolved in 24 hrs. Give one final 24-hour reminder.",
+   actions:["Call the partner again — this is the 2nd reminder","Firmly inform: issue must be resolved within next 24 hours","Log 2nd reminder in Kapture with timestamp","After 24 hours: recheck PING and call customer"],next:"s9_after_48"},
+  {id:"s9_after_48",type:"decision",title:"Is the issue resolved after 2nd reminder?",desc:"Check PING + call customer after another 24 hours:",
+   options:[
+     {label:"✅ Resolved — Internet Working",hint:"PING is UP, customer confirmed",next:"t_resolved",v:"success"},
+     {label:"❌ Still not resolved after 48 hrs",hint:"Partner has failed to fix in 48 hours total",next:"s_raise_migration",v:"danger"}]},
+
+  /* ── Migration / Release branch ── */
+  {id:"s_raise_migration",type:"action",title:"Raise Migration Request",desc:"Partner failed or is unresponsive. Check if migration is possible.",
+   actions:["Check if an alternate partner is available in the customer's area","Open migration request in the system if a partner is available","Log in Kapture: 'Migration request raised — partner could not resolve in 48 hrs'"],next:"s_migration_result"},
+  {id:"s_migration_result",type:"decision",title:"Is migration to another partner possible?",desc:"",
+   options:[
+     {label:"✅ Yes — Alternate partner available",hint:"Migration can be done",next:"s_migration_4days",v:"success"},
+     {label:"❌ No — No partner available in area",hint:"Cannot migrate, must release",next:"s_release",v:"danger"}]},
+  {id:"s_migration_4days",type:"action",title:"Inform Customer — Migration in 4 Working Days",desc:"Let the customer know about the migration timeline.",
+   actions:["Call the customer","Explain: 'We are migrating you to a better partner. This will take up to 4 working days.'","Ask customer if they agree to wait for migration","Note customer's response in Kapture"],next:"s_cx_migration_agree"},
+  {id:"s_cx_migration_agree",type:"decision",title:"Does the customer agree to wait for migration?",desc:"",
+   options:[
+     {label:"✅ Customer agrees to wait",hint:"Proceed with migration",next:"t_migrated",v:"success"},
+     {label:"❌ Customer does not want to wait",hint:"Customer wants immediate exit",next:"s_release",v:"danger"}]},
+  {id:"s_release",type:"action",title:"Release Customer + Process Refund",desc:"No migration or customer declined. Close the account.",
+   actions:["Calculate refund for recharge amount and all non-working days","Process refund in the system","Call customer: 'We are unable to restore your connection. We will process your full refund.'","Initiate account closure","Update Kapture: Released"],next:"t_released"},
+
+  {id:"t_resolved",type:"terminal",outcome:"resolved",title:"Ticket Resolved ✅",icon:"✅"},
+  {id:"t_migrated",type:"terminal",outcome:"migrated",title:"Migration Initiated 🔄",icon:"🔄"},
+  {id:"t_released",type:"terminal",outcome:"released",title:"Customer Released ↩️",icon:"↩️"},
+  {id:"t_dnp",type:"terminal",outcome:"dnp",title:"DNP — Ticket Closed 📵",icon:"📵"},
+],
+
+/* RIGHT BRANCH — Frequent Disconnection, Slow Speed, Optical Power Out of Range
+   Flow: Check PING → if DOWN create ISD & close → if UP call cx → contact partner → 24hr → 48hr → Migration/Release */
+
+"Internet Issues|Frequent Disconnection": [
+  {id:"s1",type:"action",title:"Check WIOM HUB — PING & Data Usage",desc:"Before calling anyone, verify the current system status.",
+   actions:["Open Wiom Hub and check the customer's current PING status","Check data usage for the current billing cycle","Note frequency/pattern of ping drops if visible in system"],next:"s2"},
+  {id:"s2",type:"decision",title:"What is the current PING status?",desc:"Based on what you see in Wiom Hub right now:",
+   options:[
+     {label:"❌ PING is DOWN",hint:"Internet is completely down right now",next:"s3_ping_down",v:"danger"},
+     {label:"✅ PING is UP",hint:"Internet is working but customer reports disconnections",next:"s4_call_cx",v:"success"}]},
+
+  /* ── PING DOWN branch — treat as ISD ── */
+  {id:"s3_ping_down",type:"action",title:"Create ISD Ticket & Close Current Ticket",desc:"PING is DOWN — this is an Internet Supply Down issue. Re-route it.",
+   actions:["Call the customer to inform them","Create a new ticket tagged as 'Internet Supply Down' (ISD) in Kapture","In the new ISD ticket, follow the Internet Supply Down workflow","Close the current Frequent Disconnection ticket with remark: 'PING DOWN at time of check — ISD ticket [ID] created'"],next:"t_isd_created"},
+
+  /* ── PING UP branch ── */
+  {id:"s4_call_cx",type:"action",title:"Call Customer to Understand the Issue",desc:"PING is UP but customer reports disconnections. Call to understand the pattern.",
+   actions:["Call the customer","Ask: 'When does it disconnect — specific time, specific device, or random?'","Ask: 'How many times per day does it happen?'","Ask: 'Is it on all devices or just one device?'","Note all details in Kapture"],next:"s5_contact_partner"},
+  {id:"s5_contact_partner",type:"action",title:"Contact Partner",desc:"After understanding the issue from customer, contact the partner.",
+   actions:["Call the partner","Share customer account ID, area, and disconnection pattern details","Ask partner to investigate and fix the recurring disconnection","Note time of contact and partner's response in Kapture"],next:"s6_px_response"},
+  {id:"s6_px_response",type:"decision",title:"What is the partner's response?",desc:"After speaking with the partner:",
+   options:[
+     {label:"✅ Partner acknowledges & shares timeline",hint:"Partner confirms issue and gives ETA to fix",next:"s7_wait_24",v:"success"},
+     {label:"📵 Partner DNP / Not Responding",hint:"Partner not picking up or denying the issue",next:"s_raise_migration",v:"danger"}]},
+  {id:"s7_wait_24",type:"action",title:"Wait 24 Hours — 1st Reminder",desc:"Partner has acknowledged. Give them 24 hours to resolve.",
+   actions:["Log partner's ETA in Kapture","Set a 24-hour follow-up reminder","After 24 hours: Call partner for status update","Check PING stability in the system"],next:"s8_after_24"},
+  {id:"s8_after_24",type:"decision",title:"Is the disconnection issue resolved after 24 hours?",desc:"Call customer to verify + check PING stability:",
+   options:[
+     {label:"✅ Resolved — No more disconnections",hint:"Customer confirms stable, PING looks good",next:"s_confirm_cx",v:"success"},
+     {label:"❌ Still disconnecting",hint:"Issue persists after 24 hours",next:"s9_reminder2",v:"danger"}]},
+  {id:"s_confirm_cx",type:"action",title:"Call Customer to Confirm & Close Ticket",desc:"Partner has resolved the issue. Get customer confirmation.",
+   actions:["Call the customer","Ask: 'Is your internet stable now? Any disconnections?'","Get customer confirmation that issue is resolved","Update Kapture: 'Issue resolved by partner. Customer confirmed stable.'","Close the ticket"],next:"t_resolved"},
+  {id:"s9_reminder2",type:"action",title:"2nd Reminder to Partner",desc:"Issue not resolved in 24 hrs. Give one final 24-hour reminder.",
+   actions:["Call the partner again — this is the 2nd reminder","Firmly inform: issue must be resolved within next 24 hours or escalation will happen","Log 2nd reminder in Kapture with timestamp","After 24 hours: call customer and recheck system"],next:"s10_after_48"},
+  {id:"s10_after_48",type:"decision",title:"Is the issue resolved after 2nd reminder?",desc:"Call customer + check PING after another 24 hours:",
+   options:[
+     {label:"✅ Resolved — Stable now",hint:"Customer confirmed, PING stable",next:"s_confirm_cx",v:"success"},
+     {label:"❌ Still not resolved after 48 hrs",hint:"Partner has failed to fix in 48 hours total",next:"s_raise_migration",v:"danger"}]},
+
+  /* ── Migration / Release branch ── */
+  {id:"s_raise_migration",type:"action",title:"Raise Migration Request",desc:"Partner failed or is unresponsive. Check if migration is possible.",
+   actions:["Check if an alternate partner is available in the customer's area","Open migration request in the system if a partner is available","Log in Kapture: 'Migration request raised — partner could not resolve in 48 hrs'"],next:"s_migration_result"},
+  {id:"s_migration_result",type:"decision",title:"Is migration to another partner possible?",desc:"",
+   options:[
+     {label:"✅ Yes — Alternate partner available",hint:"Migration can be done",next:"s_migration_4days",v:"success"},
+     {label:"❌ No — No partner available in area",hint:"Cannot migrate, must release",next:"s_release",v:"danger"}]},
+  {id:"s_migration_4days",type:"action",title:"Inform Customer — Migration in 4 Working Days",desc:"Let the customer know about the migration timeline.",
+   actions:["Call the customer","Explain: 'We are migrating you to a better partner. This will take up to 4 working days.'","Ask customer if they agree to wait for migration","Note customer's response in Kapture"],next:"s_cx_migration_agree"},
+  {id:"s_cx_migration_agree",type:"decision",title:"Does the customer agree to wait for migration?",desc:"",
+   options:[
+     {label:"✅ Customer agrees to wait",hint:"Proceed with migration",next:"t_migrated",v:"success"},
+     {label:"❌ Customer does not want to wait",hint:"Customer wants immediate exit",next:"s_release",v:"danger"}]},
+  {id:"s_release",type:"action",title:"Release Customer + Process Refund",desc:"No migration or customer declined. Close the account.",
+   actions:["Calculate refund for all non-working/poor service days","Process refund/coupon in the system","Call customer: 'We are unable to provide stable service in your area. We will process your refund.'","Initiate account closure","Update Kapture: Released"],next:"t_released"},
+
+  {id:"t_resolved",type:"terminal",outcome:"resolved",title:"Ticket Resolved ✅",icon:"✅"},
+  {id:"t_migrated",type:"terminal",outcome:"migrated",title:"Migration Initiated 🔄",icon:"🔄"},
+  {id:"t_released",type:"terminal",outcome:"released",title:"Customer Released ↩️",icon:"↩️"},
+  {id:"t_isd_created",type:"terminal",outcome:"escalated",title:"ISD Ticket Created 🎫",icon:"🎫"},
+],
+
+"Internet Issues|Slow Speed / Range Issues": [
+  {id:"s1",type:"action",title:"Check WIOM HUB — PING & Data Usage",desc:"Before calling anyone, verify the current system status.",
+   actions:["Open Wiom Hub and check the customer's current PING status","Check data usage — is the customer near their data limit?","Check optical power / RX power value in the system","Note current system readings before calling"],next:"s2"},
+  {id:"s2",type:"decision",title:"What is the current PING status?",desc:"Based on what you see in Wiom Hub right now:",
+   options:[
+     {label:"❌ PING is DOWN",hint:"Internet is completely down — this is not just slow speed",next:"s3_ping_down",v:"danger"},
+     {label:"✅ PING is UP",hint:"Internet is working but speed is poor",next:"s4_call_cx",v:"success"}]},
+
+  /* ── PING DOWN branch — treat as ISD ── */
+  {id:"s3_ping_down",type:"action",title:"Create ISD Ticket & Close Current Ticket",desc:"PING is DOWN — this is an Internet Supply Down issue. Re-route it.",
+   actions:["Call the customer to inform them","Create a new ticket tagged as 'Internet Supply Down' (ISD) in Kapture","In the new ISD ticket, follow the Internet Supply Down workflow","Close the current Slow Speed ticket with remark: 'PING DOWN at time of check — ISD ticket [ID] created'"],next:"t_isd_created"},
+
+  /* ── PING UP branch ── */
+  {id:"s4_call_cx",type:"action",title:"Call Customer to Understand the Issue",desc:"PING is UP but speed is poor. Call to understand and troubleshoot.",
+   actions:["Call the customer","Ask: 'Is the speed slow on all devices or just one?'","Ask: 'Is it slow at a specific time (peak hours) or always?'","Guide customer: switch to 5GHz WiFi band for speed, ensure router is in open area","Ask customer to do a speed test during the call (Speedtest.net / Ookla)","Note all details and speed test result in Kapture"],next:"s5_contact_partner"},
+  {id:"s5_contact_partner",type:"action",title:"Contact Partner",desc:"After understanding the issue, contact the partner.",
+   actions:["Call the partner","Share customer account ID, area, speed test result, and optical power reading","Ask partner to investigate and fix the speed/optical issue","Note time of contact and partner's response in Kapture"],next:"s6_px_response"},
+  {id:"s6_px_response",type:"decision",title:"What is the partner's response?",desc:"After speaking with the partner:",
+   options:[
+     {label:"✅ Partner acknowledges & shares timeline",hint:"Partner confirms issue and gives ETA to fix",next:"s7_wait_24",v:"success"},
+     {label:"📵 Partner DNP / Not Responding",hint:"Partner not picking up or denying the issue",next:"s_raise_migration",v:"danger"}]},
+  {id:"s7_wait_24",type:"action",title:"Wait 24 Hours — 1st Reminder",desc:"Partner has acknowledged. Give them 24 hours to resolve.",
+   actions:["Log partner's ETA in Kapture","Set a 24-hour follow-up reminder","After 24 hours: Call partner for status update","Check optical power in system and ask customer to redo speed test"],next:"s8_after_24"},
+  {id:"s8_after_24",type:"decision",title:"Is the speed issue resolved after 24 hours?",desc:"Call customer to verify + check system:",
+   options:[
+     {label:"✅ Resolved — Speed is acceptable now",hint:"Customer confirms speed is fine",next:"s_confirm_cx",v:"success"},
+     {label:"❌ Speed still poor",hint:"Issue persists after 24 hours",next:"s9_reminder2",v:"danger"}]},
+  {id:"s_confirm_cx",type:"action",title:"Call Customer to Confirm & Close Ticket",desc:"Partner has resolved the issue. Get customer confirmation.",
+   actions:["Call the customer","Ask: 'Is your internet speed acceptable now?'","Get customer confirmation that speed is satisfactory","Update Kapture: 'Speed issue resolved by partner. Customer confirmed.'","Close the ticket"],next:"t_resolved"},
+  {id:"s9_reminder2",type:"action",title:"2nd Reminder to Partner",desc:"Issue not resolved in 24 hrs. Give one final 24-hour reminder.",
+   actions:["Call the partner again — this is the 2nd reminder","Firmly inform: issue must be resolved within next 24 hours","Log 2nd reminder in Kapture with timestamp","After 24 hours: call customer and check speed again"],next:"s10_after_48"},
+  {id:"s10_after_48",type:"decision",title:"Is the issue resolved after 2nd reminder?",desc:"Call customer + check system after another 24 hours:",
+   options:[
+     {label:"✅ Resolved — Speed is good now",hint:"Customer confirmed speed acceptable",next:"s_confirm_cx",v:"success"},
+     {label:"❌ Still not resolved after 48 hrs",hint:"Partner has failed to fix in 48 hours total",next:"s_raise_migration",v:"danger"}]},
+
+  /* ── Migration / Release branch ── */
+  {id:"s_raise_migration",type:"action",title:"Raise Migration Request",desc:"Partner failed or is unresponsive. Check if migration is possible.",
+   actions:["Check if an alternate partner is available in the customer's area","Open migration request in the system if a partner is available","Log in Kapture: 'Migration request raised — partner could not resolve speed issue in 48 hrs'"],next:"s_migration_result"},
+  {id:"s_migration_result",type:"decision",title:"Is migration to another partner possible?",desc:"",
+   options:[
+     {label:"✅ Yes — Alternate partner available",hint:"Migration can be done",next:"s_migration_4days",v:"success"},
+     {label:"❌ No — No partner available in area",hint:"Cannot migrate, must release",next:"s_release",v:"danger"}]},
+  {id:"s_migration_4days",type:"action",title:"Inform Customer — Migration in 4 Working Days",desc:"Let the customer know about the migration timeline.",
+   actions:["Call the customer","Explain: 'We are migrating you to a better partner for improved speed. This will take up to 4 working days.'","Ask customer if they agree to wait for migration","Note customer's response in Kapture"],next:"s_cx_migration_agree"},
+  {id:"s_cx_migration_agree",type:"decision",title:"Does the customer agree to wait for migration?",desc:"",
+   options:[
+     {label:"✅ Customer agrees to wait",hint:"Proceed with migration",next:"t_migrated",v:"success"},
+     {label:"❌ Customer does not want to wait",hint:"Customer wants immediate exit",next:"s_release",v:"danger"}]},
+  {id:"s_release",type:"action",title:"Release Customer + Process Refund",desc:"No migration or customer declined. Close the account.",
+   actions:["Calculate refund for all poor-service days","Process refund/coupon in the system","Call customer: 'We are unable to provide the service level you need in your area. We will process your refund.'","Initiate account closure","Update Kapture: Released"],next:"t_released"},
+
+  {id:"t_resolved",type:"terminal",outcome:"resolved",title:"Ticket Resolved ✅",icon:"✅"},
+  {id:"t_migrated",type:"terminal",outcome:"migrated",title:"Migration Initiated 🔄",icon:"🔄"},
+  {id:"t_released",type:"terminal",outcome:"released",title:"Customer Released ↩️",icon:"↩️"},
+  {id:"t_isd_created",type:"terminal",outcome:"escalated",title:"ISD Ticket Created 🎫",icon:"🎫"},
+],
+
+"Internet Issues|Optical Power Out of Range": [
+  {id:"s1",type:"action",title:"Check WIOM HUB — PING & Optical Power",desc:"Before calling anyone, verify the current system status.",
+   actions:["Open Wiom Hub and check the customer's current PING status","Check the optical/RX power reading in the system (acceptable range: -8 to -27 dBm)","Note the exact RX power value and PING status"],next:"s2"},
+  {id:"s2",type:"decision",title:"What is the current PING status?",desc:"Based on what you see in Wiom Hub right now:",
+   options:[
+     {label:"❌ PING is DOWN",hint:"Internet is completely down — optical power issue causing supply down",next:"s3_ping_down",v:"danger"},
+     {label:"✅ PING is UP",hint:"Internet is working but optical power is out of range",next:"s4_call_cx",v:"success"}]},
+
+  /* ── PING DOWN branch — treat as ISD ── */
+  {id:"s3_ping_down",type:"action",title:"Create ISD Ticket & Close Current Ticket",desc:"PING is DOWN — optical issue has caused full supply outage. Re-route it.",
+   actions:["Call the customer to inform them","Create a new ticket tagged as 'Internet Supply Down' (ISD) in Kapture","In the new ISD ticket, note the optical power reading as the root cause","Follow the Internet Supply Down workflow for the ISD ticket","Close current Optical Power ticket with remark: 'PING DOWN — RX Power [value] dBm — ISD ticket [ID] created'"],next:"t_isd_created"},
+
+  /* ── PING UP branch ── */
+  {id:"s4_call_cx",type:"action",title:"Call Customer to Understand Impact",desc:"PING is UP but optical power is out of range. Check customer impact.",
+   actions:["Call the customer","Ask: 'Are you experiencing slow speed, frequent disconnections, or any issues right now?'","Explain: 'We have noticed your optical power is out of range and are taking action'","Note customer's reported experience in Kapture"],next:"s5_contact_partner"},
+  {id:"s5_contact_partner",type:"action",title:"Contact Partner to Fix Optical Power",desc:"Optical power is out of range. Partner must visit and fix it.",
+   actions:["Call the partner","Share: Customer account ID, area, current RX power reading: [value] dBm (acceptable: -8 to -27 dBm)","Ask partner to visit customer premises and restore optical power to acceptable range","Note time of contact and partner's response in Kapture"],next:"s6_px_response"},
+  {id:"s6_px_response",type:"decision",title:"What is the partner's response?",desc:"After speaking with the partner:",
+   options:[
+     {label:"✅ Partner acknowledges & shares timeline",hint:"Partner confirms and gives ETA to fix optical power",next:"s7_wait_24",v:"success"},
+     {label:"📵 Partner DNP / Not Responding",hint:"Partner not picking up or denying the issue",next:"s_raise_migration",v:"danger"}]},
+  {id:"s7_wait_24",type:"action",title:"Wait 24 Hours — 1st Reminder",desc:"Partner has acknowledged. Give them 24 hours to fix optical power.",
+   actions:["Log partner's ETA in Kapture","Set a 24-hour follow-up reminder","After 24 hours: Check RX power value in system","Call partner for status update"],next:"s8_after_24"},
+  {id:"s8_after_24",type:"decision",title:"Is the optical power fixed after 24 hours?",desc:"Check RX power in system + call customer:",
+   options:[
+     {label:"✅ Resolved — RX Power back in range",hint:"RX power is now -8 to -27 dBm, customer experience improved",next:"s_confirm_cx",v:"success"},
+     {label:"❌ Still out of range",hint:"Optical power still not fixed after 24 hours",next:"s9_reminder2",v:"danger"}]},
+  {id:"s_confirm_cx",type:"action",title:"Call Customer to Confirm & Close Ticket",desc:"Partner has fixed the optical power. Get customer confirmation.",
+   actions:["Call the customer","Ask: 'Is your internet working well now? Any speed or disconnection issues?'","Get customer confirmation that experience is good","If issue caused service degradation: calculate and process refund for affected days","Update Kapture: 'Optical power restored to [value] dBm. Customer confirmed resolution.'","Close the ticket"],next:"t_resolved"},
+  {id:"s9_reminder2",type:"action",title:"2nd Reminder to Partner",desc:"Optical power not fixed in 24 hrs. Give one final 24-hour reminder.",
+   actions:["Call the partner again — this is the 2nd reminder","Firmly inform: optical power must be restored within next 24 hours","Share current RX reading again: [value] dBm","Log 2nd reminder in Kapture with timestamp","After 24 hours: check RX power in system"],next:"s10_after_48"},
+  {id:"s10_after_48",type:"decision",title:"Is optical power fixed after 2nd reminder?",desc:"Check RX power in system after another 24 hours:",
+   options:[
+     {label:"✅ Resolved — RX Power back in range",hint:"Optical power now acceptable",next:"s_confirm_cx",v:"success"},
+     {label:"❌ Still not fixed after 48 hrs",hint:"Partner has failed to fix in 48 hours total",next:"s_raise_migration",v:"danger"}]},
+
+  /* ── Migration / Release branch ── */
+  {id:"s_raise_migration",type:"action",title:"Raise Migration Request",desc:"Partner failed or is unresponsive. Check if migration is possible.",
+   actions:["Check if an alternate partner is available in the customer's area","Open migration request in the system if a partner is available","Log in Kapture: 'Migration request raised — partner could not fix optical power in 48 hrs'"],next:"s_migration_result"},
+  {id:"s_migration_result",type:"decision",title:"Is migration to another partner possible?",desc:"",
+   options:[
+     {label:"✅ Yes — Alternate partner available",hint:"Migration can be done",next:"s_migration_4days",v:"success"},
+     {label:"❌ No — No partner available in area",hint:"Cannot migrate, must release",next:"s_release",v:"danger"}]},
+  {id:"s_migration_4days",type:"action",title:"Inform Customer — Migration in 4 Working Days",desc:"Let the customer know about the migration timeline.",
+   actions:["Call the customer","Explain: 'We are migrating you to a better partner. This will take up to 4 working days.'","Ask customer if they agree to wait for migration","Note customer's response in Kapture"],next:"s_cx_migration_agree"},
+  {id:"s_cx_migration_agree",type:"decision",title:"Does the customer agree to wait for migration?",desc:"",
+   options:[
+     {label:"✅ Customer agrees to wait",hint:"Proceed with migration",next:"t_migrated",v:"success"},
+     {label:"❌ Customer does not want to wait",hint:"Customer wants immediate exit",next:"s_release",v:"danger"}]},
+  {id:"s_release",type:"action",title:"Release Customer + Process Refund",desc:"No migration or customer declined. Close the account.",
+   actions:["Calculate refund for all days with poor/no service due to optical power issue","Process refund/coupon in the system","Call customer: 'We are unable to restore your service quality. We will process your refund.'","Initiate account closure","Update Kapture: Released"],next:"t_released"},
+
+  {id:"t_resolved",type:"terminal",outcome:"resolved",title:"Ticket Resolved ✅",icon:"✅"},
+  {id:"t_migrated",type:"terminal",outcome:"migrated",title:"Migration Initiated 🔄",icon:"🔄"},
+  {id:"t_released",type:"terminal",outcome:"released",title:"Customer Released ↩️",icon:"↩️"},
+  {id:"t_isd_created",type:"terminal",outcome:"escalated",title:"ISD Ticket Created 🎫",icon:"🎫"},
+],
+
+/* ─── PARTNER MISBEHAVIOR ─── */
+"Partner Misbehavior|Trying to Install Non-Wiom Connection": [
+  {id:"s1",type:"action",title:"Reconfirm the Complaint",desc:"Call the customer to verify.",
+   actions:["Call customer","Ask: Was a non-Wiom router installed?","Confirm: Did partner suggest/push another ISP?","Note all details: date, time, partner name"],next:"s2"},
+  {id:"s2",type:"action",title:"Check Partner Status in System",desc:"Before contacting partner.",
+   actions:["Check if partner is Active, Blocked, or Delisted in Wiom system","Note the partner status"],next:"s3"},
+  {id:"s3",type:"decision",title:"What is the Partner's Status?",desc:"",
+   options:[
+     {label:"Active Partner",hint:"Partner is currently operational",next:"s_contact_active",v:"warning"},
+     {label:"Blocked / Delisted Partner",hint:"Partner is already flagged",next:"s_migration",v:"danger"}]},
+  {id:"s_contact_active",type:"action",title:"Contact Partner — Demand Reinstallation",desc:"",
+   actions:["Call the partner","Confront with customer's complaint","Demand Wiom router re-installation immediately","Warn partner of consequences"],next:"s_partner_agree"},
+  {id:"s_partner_agree",type:"decision",title:"Does Partner Agree to Reinstall Wiom?",desc:"",
+   options:[
+     {label:"✅ Yes, agrees to reinstall",hint:"Partner will reinstall Wiom router",next:"s_reinstall",v:"success"},
+     {label:"❌ Refuses or ignores",hint:"Partner is non-cooperative",next:"s_escalate",v:"danger"}]},
+  {id:"s_reinstall",type:"action",title:"Confirm Wiom Reinstallation",desc:"",
+   actions:["Confirm partner has reinstalled Wiom router","Call customer to verify","Refund router SD to customer if non-Wiom was installed","Update Kapture","Log case in Disintermediation Fraud Sheet (Deepakshi)"],next:"t_resolved"},
+  {id:"s_escalate",type:"action",title:"Escalate to Area PSM/PSH",desc:"Partner is refusing. Escalate.",
+   actions:["Escalate immediately to Area PSM/PSH","Log partner refusal in Kapture","Log case in Disintermediation Fraud Sheet (Deepakshi)"],next:"s_migration"},
+  {id:"s_migration",type:"decision",title:"Is Customer Migration Feasible?",desc:"",
+   options:[
+     {label:"✅ Migrate to new partner",hint:"",next:"s_migrate",v:"success"},
+     {label:"❌ No partner available",hint:"",next:"s_release",v:"danger"}]},
+  {id:"s_migrate",type:"action",title:"Migrate Customer",desc:"",
+   actions:["Refund router SD to customer","Initiate migration to alternate partner","Inform customer","Update Kapture"],next:"t_migrated"},
+  {id:"s_release",type:"action",title:"Release Customer",desc:"",
+   actions:["Refund router SD","Communicate service unavailability","Release customer"],next:"t_released"},
+  {id:"t_resolved",type:"terminal",outcome:"resolved",title:"Reinstalled & Resolved ✅",icon:"✅"},
+  {id:"t_migrated",type:"terminal",outcome:"migrated",title:"Customer Migrated 🔄",icon:"🔄"},
+  {id:"t_released",type:"terminal",outcome:"released",title:"Customer Released ↩️",icon:"↩️"},
+],
+
+"Partner Misbehavior|Took Extra Cash": [
+  {id:"s1",type:"action",title:"Collect Proof from Customer",desc:"",
+   actions:["Check if customer already shared screenshot/receipt on WhatsApp (8109713296)","If not shared: Call customer and request proof","Verify exact extra amount claimed"],next:"s2"},
+  {id:"s2",type:"action",title:"Validate with Partner",desc:"",
+   actions:["Call the partner","Share customer's claim","Ask partner for their version of events"],next:"s3"},
+  {id:"s3",type:"decision",title:"Does Partner Admit Taking Extra Cash?",desc:"",
+   options:[
+     {label:"✅ Partner Admits — Offline Payment",hint:"Cash was taken by partner",next:"s_offline",v:"warning"},
+     {label:"✅ Partner Admits — Online/UPI",hint:"Extra charged via online",next:"s_online",v:"warning"},
+     {label:"❌ Partner Denies",hint:"Partner claims no extra was taken",next:"s_deny",v:"danger"}]},
+  {id:"s_offline",type:"action",title:"Offline Cash — Resolution",desc:"",
+   actions:["Ask partner to directly refund the customer","If partner refuses: Provide customer with nearest lower-value coupon","Deduct the extra amount from partner's wallet","Fill Coupon Sheet with details"],next:"t_resolved"},
+  {id:"s_online",type:"action",title:"Online Payment — Resolution",desc:"",
+   actions:["Ask partner to refund via online transfer","If partner refuses: Deduct differential directly from partner's wallet","Inform customer of refund","Document in Coupon Sheet"],next:"t_resolved"},
+  {id:"s_deny",type:"action",title:"Partner Denies — Sensitize & Compensate",desc:"",
+   actions:["Sensitize partner: Explain Wiom policy on authorized charges","Provide customer with nearest lower-value coupon (one-time)","Document case in Coupon Sheet","Flag case for monitoring"],next:"t_resolved"},
+  {id:"t_resolved",type:"terminal",outcome:"resolved",title:"Case Resolved ✅",icon:"✅"},
+],
+
+"Partner Misbehavior|Rude Behavior / Threats": [
+  {id:"s1",type:"action",title:"Immediately Apologize to Customer",desc:"This is a Zero Tolerance case.",
+   actions:["Call customer immediately","Apologize on behalf of Wiom","Assure customer this behavior is unacceptable and action will be taken","Record incident details: date, time, what happened, partner name"],next:"s2"},
+  {id:"s2",type:"action",title:"Investigate with Partner",desc:"",
+   actions:["Call the partner","Explain the complaint","Listen to partner's version","Issue a formal warning"],next:"s3"},
+  {id:"s3",type:"decision",title:"Is This a Repeat Offence?",desc:"Check Kapture for previous strikes:",
+   options:[
+     {label:"First or Second Strike",hint:"Issue warning and document",next:"s_warn",v:"warning"},
+     {label:"Third Strike or Multiple Cases",hint:"Escalate to HOD level",next:"s_escalate",v:"danger"}]},
+  {id:"s_warn",type:"action",title:"Issue Warning — Document Strike",desc:"",
+   actions:["Formally warn the partner","Inform partner of the Three-Strike Policy","Document strike count in Kapture","Update customer: action has been taken"],next:"t_resolved"},
+  {id:"s_escalate",type:"action",title:"Escalate to Senior Management",desc:"",
+   actions:["Draft email to Area PSM","CC: Area PSH and Harry (Execution Team HOD)","Attach all case details and evidence","Document in Kapture","Update customer: serious action is being taken"],next:"t_resolved"},
+  {id:"t_resolved",type:"terminal",outcome:"escalated",title:"Partner Action Taken ⚠️",icon:"⚠️"},
+],
+
+"Partner Misbehavior|Unauthorized Router Collection": [
+  {id:"s1",type:"action",title:"Verify in Service Portal",desc:"",
+   actions:["Check service portal: Was equipment picked up less than 15 days after last recharge?","Check if a router pickup ticket was created before collection","Note: was customer consent taken?"],next:"s2"},
+  {id:"s2",type:"decision",title:"Was the Router Collection Authorized?",desc:"",
+   options:[
+     {label:"✅ Ticket exists + consent given",hint:"Collection was valid",next:"s_valid",v:"success"},
+     {label:"❌ No ticket / No consent",hint:"Unauthorized collection confirmed",next:"s_unauthorized",v:"danger"}]},
+  {id:"s_valid",type:"action",title:"Collection Was Valid — Close",desc:"",
+   actions:["Inform customer this was a valid collection","Update Kapture","Mark as resolved"],next:"t_resolved"},
+  {id:"s_unauthorized",type:"action",title:"Contact Customer + Partner",desc:"",
+   actions:["Confirm with customer that no consent was given","Contact partner — ask reason for unauthorized collection","Escalate to Area PSM/PSH if no valid reason found","Log in Disintermediation Fraud Sheet"],next:"s_recovery"},
+  {id:"s_recovery",type:"decision",title:"Can Equipment Be Returned?",desc:"",
+   options:[
+     {label:"✅ Partner will return the router",hint:"",next:"s_return",v:"success"},
+     {label:"❌ Partner exiting / not returning",hint:"Treat as migration case",next:"s_migration",v:"danger"}]},
+  {id:"s_return",type:"action",title:"Ensure Router is Returned",desc:"",
+   actions:["Confirm router is returned to customer","Process refund for days customer was without service","Update Kapture"],next:"t_resolved"},
+  {id:"s_migration",type:"action",title:"Process Refund + Migrate",desc:"",
+   actions:["Process refund for days customer was without service (plan was active)","Initiate customer migration to new partner","Update Kapture"],next:"t_migrated"},
+  {id:"t_resolved",type:"terminal",outcome:"resolved",title:"Resolved ✅",icon:"✅"},
+  {id:"t_migrated",type:"terminal",outcome:"migrated",title:"Customer Migrated 🔄",icon:"🔄"},
+],
+
+/* ─── REFUND ─── */
+"Refund|Service Issue": [
+  {id:"s1",type:"action",title:"Review Customer History",desc:"Before calling customer.",
+   actions:["Check all tickets raised by customer","Verify service downtime dates","Confirm issue was genuine and unresolved within TAT"],next:"s2"},
+  {id:"s2",type:"action",title:"Offer Coupon for Retention",desc:"Try to retain the customer first.",
+   actions:["Call customer","Apologize for the inconvenience","Offer a service coupon (₹10 per affected day)","Ask if customer is willing to continue service"],next:"s3"},
+  {id:"s3",type:"decision",title:"Does Customer Accept Coupon & Continue?",desc:"",
+   options:[
+     {label:"✅ Yes, accepts coupon",hint:"Customer agrees to continue",next:"s_coupon",v:"success"},
+     {label:"❌ No, wants full refund",hint:"Customer insists on refund",next:"s_refund",v:"danger"}]},
+  {id:"s_coupon",type:"action",title:"Issue Coupon — Retain Customer",desc:"",
+   actions:["Calculate coupon: ₹10 per affected day","Update Coupon Sheet","CC TL will issue coupon via Service Portal","Inform customer coupon has been applied","Close ticket"],next:"t_resolved"},
+  {id:"s_refund",type:"action",title:"Process Refund",desc:"",
+   actions:["Fill out the Refund Form (link in reference)","TT/Sonu will initiate refund within 1 hour of form submission","Inform customer: refund will be processed in 5–7 working days","Create router pickup ticket if customer is leaving"],next:"t_refund"},
+  {id:"t_resolved",type:"terminal",outcome:"resolved",title:"Customer Retained ✅",icon:"✅"},
+  {id:"t_refund",type:"terminal",outcome:"refund",title:"Refund Initiated 💰",icon:"💰"},
+],
+
+"Refund|Double Payment": [
+  {id:"s1",type:"action",title:"Collect Payment Proof",desc:"",
+   actions:["Check if customer already shared screenshots on WhatsApp (8287922232)","If not: call customer and request screenshots of both payments","Note both UTR / transaction IDs"],next:"s2"},
+  {id:"s2",type:"action",title:"Check Refund Sheet",desc:"Auto-refunds may already be processed.",
+   actions:["Open the Refund Sheet","Search for customer's mobile / account","Check if auto-refund is already listed"],next:"s3"},
+  {id:"s3",type:"decision",title:"Is Auto-Refund Already Processed?",desc:"",
+   options:[
+     {label:"✅ Yes, auto-refund found",hint:"Already processed",next:"s_inform",v:"success"},
+     {label:"❌ Not found in Refund Sheet",hint:"Need to raise it manually",next:"s_slack",v:"danger"}]},
+  {id:"s_inform",type:"action",title:"Inform Customer",desc:"",
+   actions:["Call customer: inform refund has already been processed","Share expected credit timeline","Close ticket"],next:"t_refund"},
+  {id:"s_slack",type:"action",title:"Raise on Bug Front Slack",desc:"",
+   actions:["Fill Slack Refund Form with payment details and screenshots","Sonu/TT posts in Product Slack channel","Product team validates and updates Refund Sheet","CC team calls customer once refund is confirmed"],next:"t_refund"},
+  {id:"t_refund",type:"terminal",outcome:"refund",title:"Refund Initiated 💰",icon:"💰"},
+],
+
+"Refund|Service Not Available in New Area (Shifting)": [
+  {id:"s1",type:"action",title:"Verify Shifting & Non-Serviceability",desc:"",
+   actions:["Confirm customer has already shifted to new location","Check new address in Genie/system","Confirm no Wiom partner within 200m of new address"],next:"s2"},
+  {id:"s2",type:"action",title:"Process Pro-Rata Refund",desc:"",
+   actions:["Calculate remaining days in current plan","Calculate pro-rata refund amount","Fill Refund Form","Inform customer: refund in 5–7 working days","Inform customer they can book new Wiom at new address if service becomes available"],next:"t_refund"},
+  {id:"t_refund",type:"terminal",outcome:"refund",title:"Refund Initiated 💰",icon:"💰"},
+],
+
+/* ─── REMOVE CONNECTION ─── */
+"Remove Connection|Wiom Service Issue": [
+  {id:"s1",type:"action",title:"Call Customer — Apologize & Understand",desc:"",
+   actions:["Call customer","Apologize sincerely for the service issues faced","Listen to their reason for wanting to disconnect","Understand the specific issue (speed, downtime, support quality)"],next:"s2"},
+  {id:"s2",type:"decision",title:"Does Customer Agree to Give 24 Hours?",desc:"Request 24 hours to resolve.",
+   options:[
+     {label:"✅ Yes, gives 24 hours",hint:"Customer is willing to wait for resolution",next:"s_retain",v:"success"},
+     {label:"❌ No, wants to disconnect now",hint:"Customer has decided",next:"s_pickup",v:"danger"}]},
+  {id:"s_retain",type:"action",title:"Create Partner Ticket — Resolve in 24 Hrs",desc:"",
+   actions:["Create a partner ticket for issue resolution","If ticket already exists: Add notes and highlight case to PFT","Set reminder for 24-hour follow-up","Update Kapture"],next:"s_24hr_check"},
+  {id:"s_24hr_check",type:"decision",title:"Was Issue Resolved in 24 Hours?",desc:"",
+   options:[
+     {label:"✅ Yes, issue resolved",hint:"Customer is happy to continue",next:"t_resolved",v:"success"},
+     {label:"❌ No, issue persists",hint:"",next:"s_pickup",v:"danger"}]},
+  {id:"s_pickup",type:"action",title:"Create Router Pickup Ticket",desc:"",
+   actions:["Create router pickup ticket in Kapture","Assign to partner for collection","Inform customer of pickup timeline (7 days)","Update Kapture"],next:"t_released"},
+  {id:"t_resolved",type:"terminal",outcome:"resolved",title:"Customer Retained ✅",icon:"✅"},
+  {id:"t_released",type:"terminal",outcome:"released",title:"Disconnection Processed ↩️",icon:"↩️"},
+],
+
+"Remove Connection|Other Reasons": [
+  {id:"s1",type:"action",title:"Understand Reason & Attempt Retention",desc:"",
+   actions:["Call customer — understand reason (relocation, cost, no usage, other ISP)","Attempt retention based on reason:",
+    "  • Relocation → Offer shifting support",
+    "  • Cost → Offer lower-cost plan",
+    "  • Low usage → Offer sachet/short plan","If customer still wants to disconnect: Proceed"],next:"s2"},
+  {id:"s2",type:"decision",title:"Is Customer Open to Staying?",desc:"",
+   options:[
+     {label:"✅ Yes, convinced to stay",hint:"Offer appropriate plan change",next:"t_resolved",v:"success"},
+     {label:"❌ No, wants to disconnect",hint:"",next:"s_pickup",v:"danger"}]},
+  {id:"s_pickup",type:"action",title:"Create Router Pickup Ticket",desc:"",
+   actions:["Check: Is a pickup ticket already created?","If yes: Add notes only — do NOT create duplicate","If no: Create new router pickup ticket in Kapture","Assign to partner for collection within 7 days"],next:"t_released"},
+  {id:"t_resolved",type:"terminal",outcome:"resolved",title:"Customer Retained ✅",icon:"✅"},
+  {id:"t_released",type:"terminal",outcome:"released",title:"Disconnection Processed ↩️",icon:"↩️"},
+],
+
+/* ─── PAYMENT ISSUES ─── */
+"Payment Issues|Demand Coupons / Compensation": [
+  {id:"s1",type:"action",title:"Review Customer History",desc:"",
+   actions:["Check all previous tickets for this customer","Note any confirmed service downtime or unresolved complaints","Check if a coupon is already in their account"],next:"s2"},
+  {id:"s2",type:"decision",title:"Is There a Valid Reason for Coupon?",desc:"",
+   options:[
+     {label:"✅ Valid — Service issue confirmed",hint:"Downtime or unresolved complaint found",next:"s_coupon_exists",v:"success"},
+     {label:"❌ Not valid — No confirmed issue",hint:"Customer requesting without valid basis",next:"s_deny",v:"danger"}]},
+  {id:"s_coupon_exists",type:"decision",title:"Is a Coupon Already in Customer's Account?",desc:"",
+   options:[
+     {label:"✅ Yes, coupon exists",hint:"System-generated coupon is present",next:"s_inform",v:"success"},
+     {label:"❌ No coupon yet",hint:"Need to issue one",next:"s_issue",v:"warning"}]},
+  {id:"s_inform",type:"action",title:"Inform Customer About Existing Coupon",desc:"",
+   actions:["Call customer","Inform them a coupon is available in their account","Guide them on how to use it","Close ticket"],next:"t_resolved"},
+  {id:"s_issue",type:"action",title:"Issue Coupon — ₹10 per Affected Day",desc:"",
+   actions:["Verify exact number of days service was unavailable","Calculate: Affected Days × ₹10","Update Coupon Sheet with details","CC TL will issue coupon via Service Portal","Inform customer"],next:"t_resolved"},
+  {id:"s_deny",type:"action",title:"Inform Customer — Not Eligible",desc:"",
+   actions:["Call customer","Explain: manual coupon issuance requires a valid confirmed service issue","Offer to raise a complaint if they believe there was a service issue","Close ticket"],next:"t_resolved"},
+  {id:"t_resolved",type:"terminal",outcome:"resolved",title:"Resolved ✅",icon:"✅"},
+],
+
+"Payment Issues|Autopay Issue": [
+  {id:"s1",type:"decision",title:"What Type of Autopay Issue?",desc:"",
+   options:[
+     {label:"💳 Double Deduction",hint:"Autopay charged twice",next:"s_double",v:"danger"},
+     {label:"🔌 Deduction After Router Removed",hint:"Charged even after disconnection",next:"s_after_remove",v:"warning"},
+     {label:"⚙️ Unable to Enable/Disable",hint:"Customer can't toggle autopay",next:"s_toggle",v:"info"}]},
+  {id:"s_double",type:"action",title:"Handle Double Deduction",desc:"",
+   actions:["Ask customer to share screenshot of both deductions on WhatsApp (8287922232)","Check Refund Sheet — is auto-refund already processed?","If not found: Submit details through Slack Refund Form","Inform customer of refund timeline"],next:"t_refund"},
+  {id:"s_after_remove",type:"action",title:"Deduction After Autopay/Router Removal",desc:"",
+   actions:["Ask customer to disable Autopay in app (if still active)","Verify in system: Was router already removed before deduction?","If confirmed incorrect deduction: Fill Refund Form for processing"],next:"t_refund"},
+  {id:"s_toggle",type:"action",title:"Guide Customer to Enable/Disable Autopay",desc:"FCR — resolve on this call.",
+   actions:["Guide customer: Wiom App → Login → Pay Now → Enter UPI ID → Enable/Disable Autopay","Confirm customer can see the toggle","Confirm desired state is set","Close ticket"],next:"t_resolved"},
+  {id:"t_resolved",type:"terminal",outcome:"resolved",title:"Resolved ✅",icon:"✅"},
+  {id:"t_refund",type:"terminal",outcome:"refund",title:"Refund Initiated 💰",icon:"💰"},
+],
+
+"Payment Issues|Unable to Pay via App": [
+  {id:"s1",type:"action",title:"Basic App Fix",desc:"Guide customer through these steps first.",
+   actions:["Ask customer to describe the exact error/issue","Guide: Long-press Wiom app icon → App Info → Clear Data + Clear Cache","Ask customer to try payment again"],next:"s2"},
+  {id:"s2",type:"decision",title:"Did Clearing Cache Fix It?",desc:"",
+   options:[
+     {label:"✅ Yes, payment worked",hint:"",next:"t_resolved",v:"success"},
+     {label:"❌ Still failing",hint:"",next:"s_reinstall",v:"danger"}]},
+  {id:"s_reinstall",type:"action",title:"Reinstall the App",desc:"",
+   actions:["Ask customer to uninstall Wiom app","Reinstall from Play Store / App Store","Ask customer to try payment again"],next:"s3"},
+  {id:"s3",type:"decision",title:"Did Reinstall Fix It?",desc:"",
+   options:[
+     {label:"✅ Yes, working now",hint:"",next:"t_resolved",v:"success"},
+     {label:"❌ Still showing error",hint:"",next:"s_bug",v:"danger"},
+     {label:"No error but not working",hint:"Silent failure",next:"s_relogin",v:"warning"}]},
+  {id:"s_relogin",type:"action",title:"Ask Customer to Re-Login",desc:"",
+   actions:["Ask customer to logout of app","Log back in with registered number","Try payment again"],next:"t_resolved"},
+  {id:"s_bug",type:"action",title:"Raise Bug Front Ticket",desc:"",
+   actions:["Ask customer to screenshot the error","Request screenshot on WhatsApp (8287922232)","Fill SLACK FORM — BUG FRONT (Sonu/TL will update sheet)","Inform customer: team will call back with resolution","CC team calls customer once resolved"],next:"t_escalated"},
+  {id:"t_resolved",type:"terminal",outcome:"resolved",title:"Payment Working ✅",icon:"✅"},
+  {id:"t_escalated",type:"terminal",outcome:"escalated",title:"Escalated to Bug Front 🐛",icon:"🐛"},
+],
+
+"Payment Issues|Payment Not Reflecting": [
+  {id:"s1",type:"decision",title:"Has Customer Shared Payment Screenshot?",desc:"Check WhatsApp (8287922232) first.",
+   options:[
+     {label:"✅ Yes, screenshot available",hint:"",next:"s_raise",v:"success"},
+     {label:"❌ No screenshot yet",hint:"",next:"s_request",v:"warning"}]},
+  {id:"s_request",type:"action",title:"Request Screenshot from Customer",desc:"",
+   actions:["Call customer","Ask them to share payment screenshot on WhatsApp: 8287922232","Once received, proceed to raise Bug Front query"],next:"s_raise"},
+  {id:"s_raise",type:"action",title:"Raise on Bug Front Slack",desc:"",
+   actions:["Share screenshot and query on Bug Front Slack Form","Product/Bug Front team validates the issue","Common reasons: Wrong Device ID recharge, Plan created by product team, Wrong account recharged","Once Sonu/TT shares resolution on Slack Response Sheet: Call customer to resolve and close"],next:"t_resolved"},
+  {id:"t_resolved",type:"terminal",outcome:"resolved",title:"Resolved ✅",icon:"✅"},
+],
+
+"Payment Issues|Help in Renewal": [
+  {id:"s1",type:"action",title:"Check Partner Status",desc:"Updated daily — check before proceeding.",
+   actions:["Check partner status: Active / Blocked / Delisted"],next:"s2"},
+  {id:"s2",type:"decision",title:"What is the Partner Status?",desc:"",
+   options:[
+     {label:"Active Partner",hint:"Proceed normally",next:"s_guide",v:"success"},
+     {label:"Blocked Partner",hint:"Recharge is still allowed",next:"s_guide",v:"warning"},
+     {label:"Delisted Partner",hint:"Do NOT proceed with recharge",next:"s_delist",v:"danger"}]},
+  {id:"s_delist",type:"action",title:"Partner Delisted — Advise New Connection",desc:"",
+   actions:["Advise customer not to recharge with current partner","Recommend booking a new Wiom connection","Guide through new connection process","Update Kapture"],next:"t_resolved"},
+  {id:"s_guide",type:"action",title:"Guide Customer to Renew",desc:"",
+   actions:["Option 1: Wiom App → Login → Tap Pay","Option 2: Share Payment Link and guide customer","Option 3: QR Code on router for instant payment","For Autopay: Wiom App → Login → Pay Now → Enter UPI ID → Enable Autopay"],next:"t_resolved"},
+  {id:"t_resolved",type:"terminal",outcome:"resolved",title:"Renewal Assisted ✅",icon:"✅"},
+],
+
+/* ─── CHANGE REQUEST ─── */
+"Change Request|Change Name or Mobile Number": [
+  {id:"s1",type:"decision",title:"What Does Customer Want to Change?",desc:"",
+   options:[
+     {label:"📛 Change Name",hint:"Registered name update",next:"s_name",v:"info"},
+     {label:"📱 Change Mobile Number",hint:"Registered mobile update",next:"s_mobile",v:"info"},
+     {label:"Both Name + Mobile",hint:"",next:"s_name",v:"info"}]},
+  {id:"s_name",type:"action",title:"Process Name Change",desc:"",
+   actions:["Share the Name Change Google Form with customer","Confirm customer submits the form","Sonu will update name in system and update Name Sheet","Inform customer: update completed within 24 hours"],next:"t_resolved"},
+  {id:"s_mobile",type:"action",title:"Guide Mobile Number Change",desc:"",
+   actions:["Guide customer: Wiom App → Home → Help → Change Number","Customer enters new number and verifies via OTP","If error occurs: Ask for screenshot, share on Slack for tech team action"],next:"t_resolved"},
+  {id:"t_resolved",type:"terminal",outcome:"resolved",title:"Change Request Processed ✅",icon:"✅"},
+],
+
+"Change Request|Change Plan": [
+  {id:"s1",type:"action",title:"Verify Current Plan",desc:"",
+   actions:["Check customer's existing plan in Service Portal","Note Wiom Gold status if applicable","Confirm which plan customer wants to switch to"],next:"s2"},
+  {id:"s2",type:"action",title:"Process Plan Change",desc:"",
+   actions:["Update Coupon Sheet with plan change request details","TL will change the plan in the system","Inform customer: confirmation will come via SMS/WhatsApp","Note: Ticket remains open until TL updates the plan"],next:"t_resolved"},
+  {id:"t_resolved",type:"terminal",outcome:"resolved",title:"Plan Change Processed ✅",icon:"✅"},
+],
+
+"Change Request|WiFi Name / Password": [
+  {id:"s1",type:"action",title:"Guide Customer — App Steps",desc:"Quick FCR — resolve on call.",
+   actions:["Guide: Wiom App → Login → Three lines (Menu) → Wi-Fi Settings","Customer edits Wi-Fi Name (SSID) and Password","Customer taps Save","Confirm new WiFi name is visible on their devices"],next:"t_resolved"},
+  {id:"t_resolved",type:"terminal",outcome:"resolved",title:"WiFi Updated ✅",icon:"✅"},
+],
+
+/* ─── SHIFTING ─── */
+"Shifting|Shift Within My Home": [
+  {id:"s1",type:"action",title:"Confirm Shifting Request",desc:"",
+   actions:["Call customer to confirm shift is within same premises (same flat/unit)","Share shifting TAT (< 72 hours) and any applicable charges","Get customer's preferred shifting date","Create shifting ticket in Kapture → assign to Partner"],next:"s2"},
+  {id:"s2",type:"action",title:"Follow Up with Partner",desc:"",
+   actions:["Contact partner for shifting visit","Confirm partner's timeline for visit","Update customer on expected date"],next:"s3"},
+  {id:"s3",type:"decision",title:"Did Partner Complete the Shift?",desc:"",
+   options:[
+     {label:"✅ Yes, shifting done",hint:"",next:"t_resolved",v:"success"},
+     {label:"❌ Partner denying / not visiting",hint:"",next:"s_migrate",v:"danger"}]},
+  {id:"s_migrate",type:"action",title:"Partner Refusing — Escalate & Migrate",desc:"",
+   actions:["If area is not feasible: Process refund for unused amount","Initiate migration to a partner who can service the new location","Update Kapture"],next:"t_migrated"},
+  {id:"t_resolved",type:"terminal",outcome:"resolved",title:"Shifting Done ✅",icon:"✅"},
+  {id:"t_migrated",type:"terminal",outcome:"migrated",title:"Customer Migrated 🔄",icon:"🔄"},
+],
+
+"Shifting|Shift to New Address (Same Partner)": [
+  {id:"s1",type:"action",title:"Verify Feasibility at New Address",desc:"",
+   actions:["Check new address in Genie: Is same partner within 200m?","Confirm shifting charges and TAT with customer","Get preferred shifting date","Create shifting ticket → assign to Partner"],next:"s2"},
+  {id:"s2",type:"decision",title:"Did Partner Complete the Shift?",desc:"",
+   options:[
+     {label:"✅ Shifting Complete",hint:"",next:"t_resolved",v:"success"},
+     {label:"❌ Partner Refused",hint:"",next:"s_migrate",v:"danger"}]},
+  {id:"s_migrate",type:"action",title:"Partner Refused — Migrate",desc:"",
+   actions:["Initiate customer migration to alternate partner at new address","Update Kapture"],next:"t_migrated"},
+  {id:"t_resolved",type:"terminal",outcome:"resolved",title:"Shifting Done ✅",icon:"✅"},
+  {id:"t_migrated",type:"terminal",outcome:"migrated",title:"Customer Migrated 🔄",icon:"🔄"},
+],
+
+/* ─── OTHERS ─── */
+"Others|Adapter Issue": [
+  {id:"s1",type:"action",title:"Reconfirm Issue with Customer",desc:"",
+   actions:["Call customer to reconfirm adapter is faulty","Inform customer: Visit charges of ₹150 apply if adapter found faulty","Get verbal consent from customer for the ₹150 charge"],next:"s2"},
+  {id:"s2",type:"decision",title:"Does Customer Consent to ₹150 Charge?",desc:"",
+   options:[
+     {label:"✅ Yes, agrees to pay",hint:"",next:"s_visit",v:"success"},
+     {label:"❌ Refuses to pay",hint:"",next:"s_refund_link",v:"danger"}]},
+  {id:"s_visit",type:"action",title:"Schedule Partner Visit",desc:"",
+   actions:["Contact partner with customer details and consent","Schedule visit for adapter replacement/check","Inform customer of visit timeline"],next:"s3"},
+  {id:"s3",type:"decision",title:"Was Issue Resolved by Partner Visit?",desc:"",
+   options:[
+     {label:"✅ Yes, resolved",hint:"",next:"t_resolved",v:"success"},
+     {label:"❌ Partner refuses to visit",hint:"",next:"s_direct",v:"danger"}]},
+  {id:"s_refund_link",type:"action",title:"Provide Purchase Link — No Visit",desc:"",
+   actions:["Refund ₹150 to customer (if any was already taken)","Share direct purchase link for adaptor","Customer buys and replaces adapter themselves"],next:"t_resolved"},
+  {id:"s_direct",type:"action",title:"Partner Refuses — Direct Resolution",desc:"",
+   actions:["Inform partner: adapter cost will be adjusted from their bonus","If still refuses: Refund ₹150 to customer","Share adaptor purchase link with customer","Or: Arrange direct delivery via Wiom Inventory Team"],next:"t_resolved"},
+  {id:"t_resolved",type:"terminal",outcome:"resolved",title:"Resolved ✅",icon:"✅"},
+],
+
+"Others|Router Issue and Replacement": [
+  {id:"s1",type:"action",title:"Validate the Issue",desc:"",
+   actions:["Call customer to reconfirm: Router not powering on / faulty","Check if this is a delay in replacement or a new report","Contact partner to validate claim"],next:"s2"},
+  {id:"s2",type:"decision",title:"Partner's Response?",desc:"",
+   options:[
+     {label:"✅ Partner agrees to replace",hint:"",next:"s_replace",v:"success"},
+     {label:"❌ Partner refuses to replace",hint:"",next:"s_migrate",v:"danger"}]},
+  {id:"s_replace",type:"action",title:"Wait for Replacement & Verify",desc:"",
+   actions:["Process refund/coupon for days internet was not working due to router issue","Wait for partner to replace the router","Confirm router is working after replacement","Close ticket"],next:"t_resolved"},
+  {id:"s_migrate",type:"action",title:"Migrate Customer",desc:"",
+   actions:["Migrate customer to a better partner","Process refund for non-working days","Update Kapture"],next:"t_migrated"},
+  {id:"t_resolved",type:"terminal",outcome:"resolved",title:"Router Replaced ✅",icon:"✅"},
+  {id:"t_migrated",type:"terminal",outcome:"migrated",title:"Customer Migrated 🔄",icon:"🔄"},
+],
+};
+
+/* ═══════════════════════════════════════════════
+   CATEGORY CONFIG
+═══════════════════════════════════════════════ */
+const CATEGORIES = [
+  {name:"Internet Issues",icon:"📶",color:"#1d4ed8",bg:"#eff6ff",
+   subs:["Internet Supply Down","Recharge Done but Internet Not Working","Frequent Disconnection","Slow Speed / Range Issues","Optical Power Out of Range"]},
+  {name:"Partner Misbehavior",icon:"⚠️",color:"#d97706",bg:"#fffbeb",
+   subs:["Trying to Install Non-Wiom Connection","Took Extra Cash","Rude Behavior / Threats","Unauthorized Router Collection"]},
+  {name:"Refund",icon:"💰",color:"#dc2626",bg:"#fef2f2",
+   subs:["Service Issue","Double Payment","Service Not Available in New Area (Shifting)"]},
+  {name:"Remove Connection",icon:"🔌",color:"#7c3aed",bg:"#faf5ff",
+   subs:["Wiom Service Issue","Other Reasons"]},
+  {name:"Payment Issues",icon:"💳",color:"#0891b2",bg:"#ecfeff",
+   subs:["Demand Coupons / Compensation","Autopay Issue","Unable to Pay via App","Payment Not Reflecting","Help in Renewal"]},
+  {name:"Change Request",icon:"✏️",color:"#16a34a",bg:"#f0fdf4",
+   subs:["Change Name or Mobile Number","Change Plan","WiFi Name / Password"]},
+  {name:"Shifting",icon:"🏠",color:"#c2410c",bg:"#fff7ed",
+   subs:["Shift Within My Home","Shift to New Address (Same Partner)"]},
+  {name:"Others",icon:"🔧",color:"#374151",bg:"#f9fafb",
+   subs:["Adapter Issue","Router Issue and Replacement"]},
+];
+
+/* ═══════════════════════════════════════════════
+   STATE
+═══════════════════════════════════════════════ */
+let state = {
+  cat: null, sub: null,
+  workflow: null, nodeId: null,
+  history: [],      // [{nodeId, type, title, decision?, actions:[]}]
+  checkState: {},   // nodeId -> [bool]
+};
+
+/* ═══════════════════════════════════════════════
+   SCREENS
+═══════════════════════════════════════════════ */
+function showScreen(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+/* ── HOME ── */
+function goHome(){
+  state={cat:null,sub:null,workflow:null,nodeId:null,history:[],checkState:{}};
+  document.getElementById('ticketId').value='';
+  renderHome();
+  showScreen('homeScreen');
+}
+
+function renderHome(){
+  document.getElementById('catGrid').innerHTML=CATEGORIES.map(c=>`
+    <div class="cat-card" onclick="goSubtype('${c.name.replace(/'/g,"\\'")}')">
+      <div class="cat-icon">${c.icon}</div>
+      <div class="cat-name">${c.name}</div>
+      <div class="cat-count">${c.subs.length} sub-type${c.subs.length>1?'s':''}</div>
+    </div>`).join('');
+}
+
+/* ── SUBTYPE ── */
+function goSubtype(catName){
+  if(catName) state.cat=catName;
+  const cat=CATEGORIES.find(c=>c.name===state.cat);
+  if(!cat) return;
+  document.getElementById('stHeading').innerHTML=`${cat.icon} ${cat.name}`;
+  document.getElementById('subtypeList').innerHTML=cat.subs.map(s=>{
+    const key=`${cat.name}|${s}`;
+    const hasFlow=!!WORKFLOWS[key];
+    return`<div class="subtype-card" onclick="startWorkflow('${cat.name.replace(/'/g,"\\'")}','${s.replace(/'/g,"\\'")}')">
+      <div class="st-icon" style="background:${cat.bg};color:${cat.color}">${cat.icon}</div>
+      <div class="st-info">
+        <h3>${s}</h3>
+        <p style="color:${hasFlow?'var(--green-dk)':'var(--muted)'}">${hasFlow?'✅ Guided workflow available':'📋 Refer to SOP reference'}</p>
+      </div>
+      <div class="st-arrow">›</div>
+    </div>`;
+  }).join('');
+  showScreen('subtypeScreen');
+}
+
+/* ── WORKFLOW ── */
+function startWorkflow(cat,sub){
+  state.cat=cat; state.sub=sub;
+  const key=`${cat}|${sub}`;
+  state.workflow=WORKFLOWS[key];
+  if(!state.workflow){
+    alert(`No guided workflow yet for "${sub}". Please refer to the SOP reference document.`);
+    return;
+  }
+  state.nodeId=state.workflow[0].id;
+  state.history=[];
+  state.checkState={};
+  showScreen('workflowScreen');
+  renderWorkflow();
+}
+
+function getNode(id){ return state.workflow.find(n=>n.id===id); }
+
+function renderWorkflow(){
+  const node=getNode(state.nodeId);
+  if(!node) return;
+  if(node.type==='terminal'){ renderTerminal(node); showScreen('terminalScreen'); return; }
+  const catObj=CATEGORIES.find(c=>c.name===state.cat);
+
+  // Breadcrumb
+  document.getElementById('wfBreadcrumb').innerHTML=
+    `<strong>${catObj?catObj.icon:''} ${state.cat}</strong> › ${state.sub}`;
+
+  // Progress dots
+  const nonTerminal=state.workflow.filter(n=>n.type!=='terminal');
+  const visited=new Set(state.history.map(h=>h.nodeId));
+  const curIdx=nonTerminal.findIndex(n=>n.id===state.nodeId);
+  document.getElementById('wfProgress').innerHTML=nonTerminal.map((n,i)=>
+    `<div class="wf-dot ${visited.has(n.id)?'done':i===curIdx?'active':''}"></div>`).join('');
+
+  // Card
+  const wrap=document.getElementById('wfCardWrap');
+  let html=`<div class="step-card">
+    <div class="step-card-hdr">
+      <div class="step-tag ${node.type==='action'?'action':'decision'}">${node.type==='action'?'✅ Action Required':'❓ Decision Point'}</div>
+      <div class="step-title">${node.title}</div>
+      ${node.desc?`<div class="step-desc">${node.desc}</div>`:''}
+    </div>
+    <div class="step-card-body">`;
+
+  if(node.type==='action'){
+    if(!state.checkState[node.id]) state.checkState[node.id]=node.actions.map(()=>false);
+    html+=`<div class="action-list">
+      ${node.actions.map((a,i)=>`
+        <div class="action-item${state.checkState[node.id][i]?' done':''}" onclick="toggleCheck('${node.id}',${i})">
+          <input type="checkbox" ${state.checkState[node.id][i]?'checked':''} onclick="event.stopPropagation();toggleCheck('${node.id}',${i})">
+          <label>${a}</label>
+        </div>`).join('')}
+    </div>
+    <button class="continue-btn" id="continueBtn" onclick="doAction('${node.id}')">
+      Mark All Done & Continue →
+    </button>`;
+  }
+
+  if(node.type==='decision'){
+    html+=`<div class="decision-question">${node.title}</div>
+    <div class="decision-options">
+      ${node.options.map(o=>`
+        <button class="d-opt ${o.v||'info'}" onclick="doDecision('${node.id}','${o.next}','${o.label.replace(/'/g,"\\'")}')">
+          <div class="d-opt-label">${o.label}</div>
+          ${o.hint?`<div class="d-opt-hint">${o.hint}</div>`:''}
+        </button>`).join('')}
+    </div>`;
+  }
+
+  html+=`</div></div>`;
+
+  // Path trail
+  if(state.history.length>0){
+    html+=`<div class="path-trail">
+      <h4>📍 Steps Taken So Far</h4>
+      ${state.history.map(h=>`
+        <div class="path-item">
+          <div class="path-dot"></div>
+          <div><strong>${h.title}</strong>${h.decision?` → <em>${h.decision}</em>`:''}</div>
+        </div>`).join('')}
+    </div>`;
+  }
+
+  wrap.innerHTML=html;
+  wrap.scrollTop=0;
+}
+
+function toggleCheck(nodeId,idx){
+  state.checkState[nodeId][idx]=!state.checkState[nodeId][idx];
+  renderWorkflow();
+}
+
+function doAction(nodeId){
+  const node=getNode(nodeId);
+  const checks=state.checkState[nodeId]||[];
+  const doneActions=node.actions.filter((_,i)=>checks[i]);
+  state.history.push({nodeId,title:node.title,actions:doneActions});
+  state.nodeId=node.next;
+  renderWorkflow();
+}
+
+function doDecision(nodeId,nextId,label){
+  const node=getNode(nodeId);
+  state.history.push({nodeId,title:node.title,decision:label,actions:[]});
+  state.nodeId=nextId;
+  renderWorkflow();
+}
+
+/* ── TERMINAL ── */
+const OUTCOME_CONFIG={
+  resolved:{icon:'✅',color:'var(--green-dk)',label:'Ticket Resolved'},
+  migrated:{icon:'🔄',color:'var(--blue)',label:'Customer Migrated'},
+  released:{icon:'↩️',color:'var(--red)',label:'Customer Released'},
+  refund:{icon:'💰',color:'var(--orange)',label:'Refund Initiated'},
+  escalated:{icon:'⚠️',color:'var(--orange)',label:'Escalated'},
+};
+
+function renderTerminal(node){
+  const oc=OUTCOME_CONFIG[node.outcome]||{icon:'✅',color:'var(--green-dk)',label:node.title};
+  const tid=document.getElementById('ticketId').value.trim();
+  const notes=generateNotes(node,oc,tid);
+
+  document.getElementById('termCard').innerHTML=`
+    <div class="term-icon">${oc.icon}</div>
+    <div class="term-title" style="color:${oc.color}">${oc.label}</div>
+    <div class="term-subtitle">${state.cat} › ${state.sub}${tid?' · Ticket: '+tid:''}</div>
+
+    <div class="term-section">
+      <h3>Steps Completed</h3>
+      <ul class="summary-list">
+        ${state.history.map(h=>`<li>${h.title}${h.decision?' ('+h.decision+')':''}</li>`).join('')}
+        <li style="color:${oc.color};font-weight:700">${oc.label}</li>
+      </ul>
+    </div>
+
+    <div class="term-section">
+      <h3>📋 Kapture Notes (copy & paste)</h3>
+      <textarea class="term-notes" id="kaptureNotes">${notes}</textarea>
+    </div>
+
+    <div class="term-actions">
+      <button class="term-btn copy" id="copyBtn" onclick="copyNotes()">📋 Copy Notes</button>
+      <button class="term-btn new-ticket" onclick="goHome()">+ New Ticket</button>
+    </div>`;
+}
+
+function generateNotes(node,oc,tid){
+  const d=new Date();
+  const ts=d.toLocaleDateString('en-IN')+' '+d.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});
+  let notes=`[L2 Action Log — ${ts}]\n`;
+  if(tid) notes+=`Ticket ID: ${tid}\n`;
+  notes+=`Category: ${state.cat} › ${state.sub}\n`;
+  notes+=`Outcome: ${oc.label}\n\n`;
+  notes+=`Steps Taken:\n`;
+  state.history.forEach((h,i)=>{
+    notes+=`${i+1}. ${h.title}`;
+    if(h.decision) notes+=` → ${h.decision}`;
+    notes+='\n';
+    if(h.actions&&h.actions.length>0) h.actions.forEach(a=>{ notes+=`   • ${a}\n`; });
+  });
+  return notes.trim();
+}
+
+function copyNotes(){
+  const ta=document.getElementById('kaptureNotes');
+  ta.select();
+  document.execCommand('copy');
+  const btn=document.getElementById('copyBtn');
+  btn.textContent='✅ Copied!';
+  btn.classList.add('copied');
+  setTimeout(()=>{ btn.textContent='📋 Copy Notes'; btn.classList.remove('copied'); },2500);
+}
+
+/* ── INIT ── */
+renderHome();
+</script>
+</body>
+</html>
